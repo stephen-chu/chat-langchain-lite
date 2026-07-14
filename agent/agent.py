@@ -22,14 +22,20 @@ SYSTEM_PROMPT = get_prompt()
 # demo's cost/latency comparison.
 _DEFAULT_MODEL = "claude-haiku-4-5-20251001"
 
+_DEFAULT_MAX_TOKENS = 4096
+
 
 def _model_id() -> str:
     return os.getenv("CHAT_LANGCHAIN_LITE_MODEL") or _DEFAULT_MODEL
 
 
+def _max_tokens() -> int:
+    return int(os.getenv("CHAT_LANGCHAIN_LITE_MAX_TOKENS") or _DEFAULT_MAX_TOKENS)
+
+
 def build_agent():
     return create_agent(
-        model=ChatAnthropic(model=_model_id(), max_tokens=300),
+        model=ChatAnthropic(model=_model_id(), max_tokens=_max_tokens()),
         tools=TOOLS,
         system_prompt=SYSTEM_PROMPT,
         # FilesystemMiddleware exposes ls/read_file/etc. backed by Context Hub.
