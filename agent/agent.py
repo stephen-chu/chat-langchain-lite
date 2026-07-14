@@ -1,4 +1,5 @@
 import os
+import uuid
 
 from langchain.agents import create_agent
 from langchain_anthropic import ChatAnthropic
@@ -38,9 +39,17 @@ def build_agent():
 
 
 def _config(thread_id: str | None = None) -> RunnableConfig:
-    metadata = {"demo": "true", "demo_type": "chat-lc-lite", "model": _model_id()}
-    if thread_id:
-        metadata["thread_id"] = thread_id
+    metadata = {
+        "demo": "true",
+        "demo_type": "chat-lc-lite",
+        "model": _model_id(),
+        # Surface provider/model so LLM spans populate cost and the root
+        # run is filterable by model.
+        "ls_provider": "anthropic",
+        "ls_model_name": _model_id(),
+        # Always attach a thread_id so the Threads view can group turns.
+        "thread_id": thread_id or str(uuid.uuid4()),
+    }
     return RunnableConfig(
         run_name="chat-lc-lite-demo",
         metadata=metadata,
@@ -54,7 +63,7 @@ def _user_msg(question: str) -> dict:
 
 def invoke_agent(question: str, thread_id: str | None = None) -> dict:
     """Run the agent once. Returns {output, tools_called, messages}."""
-    result = build_agent().invoke(_user_msg(question), _config(thread_id))
+    result = build_agent().invoke(_user_msg(question), config=_config(thread_id))
     output = next(
         (m.content for m in reversed(result["messages"])
          if isinstance(getattr(m, "content", None), str) and m.content),
@@ -67,7 +76,7 @@ def invoke_agent(question: str, thread_id: str | None = None) -> dict:
 def stream_agent(question: str, thread_id: str | None = None):
     """Stream the agent's response text as it's generated."""
     for chunk, _meta in build_agent().stream(
-        _user_msg(question), _config(thread_id), stream_mode="messages"
+        _user_msg(question), config=_config(thread_id), stream_mode="messages"
     ):
         if isinstance(chunk, AIMessageChunk):
             yield from iter_text(chunk)
